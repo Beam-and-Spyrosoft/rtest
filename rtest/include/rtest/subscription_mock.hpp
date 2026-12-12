@@ -26,7 +26,9 @@
 #include <rmw/error_handling.h>
 #include <rmw/rmw.h>
 
+#if __has_include("rclcpp/topic_statistics/subscription_topic_statistics.hpp")
 #include <chrono>
+#endif
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -56,7 +58,9 @@
 #include "rclcpp/type_support_decl.hpp"
 #include "rclcpp/visibility_control.hpp"
 #include "rclcpp/waitable.hpp"
+#if __has_include("rclcpp/topic_statistics/subscription_topic_statistics.hpp")
 #include "rclcpp/topic_statistics/subscription_topic_statistics.hpp"
+#endif
 #include "tracetools/tracetools.h"
 
 // Helper to detect if a type has _data_type
@@ -118,11 +122,13 @@ public:
     [[deprecated("use std::unique_ptr<ROSMessageType, ROSMessageTypeDeleter> instead")]] =
       std::unique_ptr<ROSMessageType, ROSMessageTypeDeleter>;
 
+#if __has_include("rclcpp/topic_statistics/subscription_topic_statistics.hpp")
 private:
   using SubscriptionTopicStatisticsSharedPtr =
     std::shared_ptr<rclcpp::topic_statistics::SubscriptionTopicStatistics>;
 
 public:
+#endif
   RCLCPP_SMART_PTR_DEFINITIONS(Subscription)
 
   /**
@@ -135,8 +141,12 @@ public:
     const rclcpp::QoS & qos,
     AnySubscriptionCallback<MessageT, AllocatorT> callback,
     const rclcpp::SubscriptionOptionsWithAllocator<AllocatorT> & options,
+#if __has_include("rclcpp/topic_statistics/subscription_topic_statistics.hpp")
     typename MessageMemoryStrategyT::SharedPtr message_memory_strategy,
     SubscriptionTopicStatisticsSharedPtr subscription_topic_statistics = nullptr)
+#else
+    typename MessageMemoryStrategyT::SharedPtr message_memory_strategy)
+#endif
   : SubscriptionBase(
       node_base,
       type_support_handle,
@@ -166,9 +176,11 @@ public:
       }
     }
 
+#if __has_include("rclcpp/topic_statistics/subscription_topic_statistics.hpp")
     if (subscription_topic_statistics != nullptr) {
       this->subscription_topic_statistics_ = std::move(subscription_topic_statistics);
     }
+#endif
   }
 
   /// Called after construction to continue setup that requires shared_from_this().
@@ -258,20 +270,24 @@ public:
     const std::shared_ptr<rclcpp::SerializedMessage> & serialized_message,
     const rclcpp::MessageInfo & message_info) override
   {
+#if __has_include("rclcpp/topic_statistics/subscription_topic_statistics.hpp")
     std::chrono::time_point<std::chrono::system_clock> now;
     if (subscription_topic_statistics_) {
       // get current time before executing callback to
       // exclude callback duration from topic statistics result.
       now = std::chrono::system_clock::now();
     }
+#endif
 
     any_callback_.dispatch(serialized_message, message_info);
 
+#if __has_include("rclcpp/topic_statistics/subscription_topic_statistics.hpp")
     if (subscription_topic_statistics_) {
       const auto nanos = std::chrono::time_point_cast<std::chrono::nanoseconds>(now);
       const auto time = rclcpp::Time(nanos.time_since_epoch().count());
       subscription_topic_statistics_->handle_message(message_info.get_rmw_message_info(), time);
     }
+#endif
   }
 
   void handle_loaned_message(void * loaned_message, const rclcpp::MessageInfo & message_info)
@@ -288,20 +304,24 @@ public:
     auto sptr =
       std::shared_ptr<ROSMessageType>(typed_message, [](ROSMessageType * msg) { (void)msg; });
 
+#if __has_include("rclcpp/topic_statistics/subscription_topic_statistics.hpp")
     std::chrono::time_point<std::chrono::system_clock> now;
     if (subscription_topic_statistics_) {
       // get current time before executing callback to
       // exclude callback duration from topic statistics result.
       now = std::chrono::system_clock::now();
     }
+#endif
 
     any_callback_.dispatch(sptr, message_info);
 
+#if __has_include("rclcpp/topic_statistics/subscription_topic_statistics.hpp")
     if (subscription_topic_statistics_) {
       const auto nanos = std::chrono::time_point_cast<std::chrono::nanoseconds>(now);
       const auto time = rclcpp::Time(nanos.time_since_epoch().count());
       subscription_topic_statistics_->handle_message(message_info.get_rmw_message_info(), time);
     }
+#endif
   }
 
   /**
@@ -381,8 +401,10 @@ private:
   typename message_memory_strategy::MessageMemoryStrategy<ROSMessageType, AllocatorT>::SharedPtr
     message_memory_strategy_;
 
+#if __has_include("rclcpp/topic_statistics/subscription_topic_statistics.hpp")
   /// Component which computes and publishes topic statistics for this subscriber
   SubscriptionTopicStatisticsSharedPtr subscription_topic_statistics_{nullptr};
+#endif
 };
 
 }  // namespace rclcpp
