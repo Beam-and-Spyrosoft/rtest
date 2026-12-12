@@ -111,18 +111,21 @@ jobs:
           rm pixi.toml.bak
           grep -qx "default = \[\"${DISTRO}\"\]" pixi.toml
 
-      # The build hash is the same on every platform, so prefix the build string
-      # with the platform (dashes are not allowed in it) to keep the file names
-      # unique among the release assets, e.g. ros-jazzy-rtest-0.2.5-linux64_h1234abc_0.conda
+      # Package names are distro-independent (`ros2-rtest`) and the build hash
+      # is the same on every platform, so prefix the build string with both the
+      # distro and platform (dashes are not allowed in it) to keep the file names
+      # unique among the release assets, e.g. ros2-rtest-0.2.5-jazzy_linux64_h1234abc_0.conda
       - name: Build conda package
-        run: pixi publish --path rtest --target-dir dist --build-string-prefix "${PLATFORM//-/}"
+        run: pixi publish --path rtest --target-dir dist --build-string-prefix "${DISTRO}_${PLATFORM//-/}"
         env:
           PLATFORM: ${{ matrix.platform }}
 
       - name: Check package
         run: |
           ls -la dist
-          compgen -G "dist/ros-${DISTRO}-rtest-${VERSION}-*.conda" > /dev/null
+          compgen -G "dist/ros2-rtest-${VERSION}-${DISTRO}_${PLATFORM//-/}_*.conda" > /dev/null
+        env:
+          PLATFORM: ${{ matrix.platform }}
 
       - name: Upload conda package
         uses: actions/upload-artifact@v7

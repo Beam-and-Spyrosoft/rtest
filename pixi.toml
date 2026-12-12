@@ -3,7 +3,6 @@ preview = ["pixi-build"]
 name = "rtest"
 description = "This framework enables writing reliable, fully repeatable tests for C++ ROS 2 implementations."
 channels = [
-    "https://prefix.dev/pixi-build-backends",
     "https://prefix.dev/conda-forge"
 ]
 platforms = ["linux-64", "linux-aarch64", "osx-arm64", "osx-64"]
@@ -48,13 +47,13 @@ channels = [
 ]
 
 [feature.jazzy.dependencies]
-ros-jazzy-rclcpp = ">=28.1,<29"
-ros-jazzy-example-interfaces = ">=0.12,<0.13"
+ros2-rclcpp = ">=28.1,<29"
+ros2-example-interfaces = ">=0.12,<0.13"
 
 [feature.jazzy.dev]
-ros-jazzy-rtest = { path = "rtest" }
-ros-jazzy-rtest-examples-interfaces = { path = "rtest_examples_interfaces" }
-ros-jazzy-rtest-examples = { path = "examples" }
+ros2-rtest = { path = "rtest" }
+ros2-rtest-examples-interfaces = { path = "rtest_examples_interfaces" }
+ros2-rtest-examples = { path = "examples" }
 
 
 [feature.kilted]
@@ -63,13 +62,13 @@ channels = [
 ]
 
 [feature.kilted.dependencies]
-ros-kilted-rclcpp = ">=29.5,<30"
-ros-kilted-example-interfaces = ">=0.13,<0.14"
+ros2-rclcpp = ">=29.5,<30"
+ros2-example-interfaces = ">=0.13,<0.14"
 
 [feature.kilted.dev]
-ros-kilted-rtest = { path = "rtest" }
-ros-kilted-rtest-examples-interfaces = { path = "rtest_examples_interfaces" }
-ros-kilted-rtest-examples = { path = "examples" }
+ros2-rtest = { path = "rtest" }
+ros2-rtest-examples-interfaces = { path = "rtest_examples_interfaces" }
+ros2-rtest-examples = { path = "examples" }
 
 
 [feature.lyrical]
@@ -78,13 +77,13 @@ channels = [
 ]
 
 [feature.lyrical.dependencies]
-ros-lyrical-rclcpp = ">=32.0,<33"
-ros-lyrical-example-interfaces = ">=0.14,<0.15"
+ros2-rclcpp = ">=32.0,<33"
+ros2-example-interfaces = ">=0.14,<0.15"
 
 [feature.lyrical.dev]
-ros-lyrical-rtest = { path = "rtest" }
-ros-lyrical-rtest-examples-interfaces = { path = "rtest_examples_interfaces" }
-ros-lyrical-rtest-examples = { path = "examples" }
+ros2-rtest = { path = "rtest" }
+ros2-rtest-examples-interfaces = { path = "rtest_examples_interfaces" }
+ros2-rtest-examples = { path = "examples" }
 
 
 # Environment for bloom-releasing rtest to the ROS build farm (rosdistro), without Docker.
