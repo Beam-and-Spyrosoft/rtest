@@ -112,9 +112,11 @@ jobs:
           grep -qx "default = \[\"${DISTRO}\"\]" pixi.toml
 
       # Package names are distro-independent (`ros2-rtest`) and the build hash
-      # is the same on every platform, so prefix the build string with both the
-      # distro and platform (dashes are not allowed in it) to keep the file names
-      # unique among the release assets, e.g. ros2-rtest-0.2.5-jazzy_linux64_h1234abc_0.conda
+      # is identical across ROS distros on the same platform, so prefix the
+      # build string with the distro to avoid collisions. Also include the
+      # platform (without dashes, which conda forbids in build strings) so
+      # assets in the flat GitHub Release list are identifiable by OS/arch,
+      # e.g. ros2-rtest-0.2.5-jazzy_linux64_h1234abc_0.conda
       - name: Build conda package
         run: pixi publish --path rtest --target-dir dist --build-string-prefix "${DISTRO}_${PLATFORM//-/}"
         env:
