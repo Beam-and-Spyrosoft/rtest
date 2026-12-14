@@ -28,6 +28,8 @@
 #include <typeinfo>
 #include <functional>
 #include <mutex>
+#include <shared_mutex>
+#include <atomic>
 
 #include <boost/type_index.hpp>
 #include <rcl/node.h>
@@ -76,6 +78,10 @@ class MockBase
  * Whenever the ROS 2 Node creates a Subscriber, Publisher or Timer
  * it is registered in this static registry, so the user can retrieve a handle
  * to the mock object in the test.
+ *
+ * The registry is thread-safe: registrations and lookups may happen concurrently
+ * from multiple threads (e.g. nodes created by a multi-threaded executor or by
+ * worker threads in the code under test).
  */
 class StaticMocksRegistry : SingleInstance<StaticMocksRegistry>
 {
@@ -130,6 +136,7 @@ public:
                 << boost::typeindex::type_id<MessageT>().pretty_name() << ">(\""
                 << node.lock().get() << "\", \"" << topicName << "\")\n";
     }
+    std::unique_lock lock(registry_mutex_);
     registerEntity(publishersRegistry_[node], topicName, pub);
   }
 
@@ -141,11 +148,7 @@ public:
    */
   std::vector<std::weak_ptr<rclcpp::PublisherBase>> getNodePublishers(const NodeId & node)
   {
-    std::vector<std::weak_ptr<rclcpp::PublisherBase>> publishers{};
-    for (auto [topicName, publisher] : publishersRegistry_[node]) {
-      publishers.push_back(publisher);
-    }
-    return publishers;
+    return getNodeEntities(publishersRegistry_, node);
   }
 
   /**
@@ -159,7 +162,7 @@ public:
     const NodeId & node,
     const TopicNameT & topicName)
   {
-    return findEntity(publishersRegistry_[node], topicName);
+    return findNodeEntity(publishersRegistry_, node, topicName);
   }
 
   /**
@@ -181,6 +184,7 @@ public:
                 << boost::typeindex::type_id<MessageT>().pretty_name() << ">(\""
                 << node.lock().get() << "\", \"" << topicName << "\")\n";
     }
+    std::unique_lock lock(registry_mutex_);
     registerEntity(subscriptionsRegistry_[node], topicName, sub);
   }
 
@@ -192,11 +196,7 @@ public:
    */
   std::vector<std::weak_ptr<rclcpp::SubscriptionBase>> getNodeSubscriptions(const NodeId & node)
   {
-    std::vector<std::weak_ptr<rclcpp::SubscriptionBase>> subscriptions{};
-    for (auto [topicName, subscription] : subscriptionsRegistry_[node]) {
-      subscriptions.push_back(subscription);
-    }
-    return subscriptions;
+    return getNodeEntities(subscriptionsRegistry_, node);
   }
 
   /**
@@ -210,7 +210,7 @@ public:
     const NodeId & node,
     const TopicNameT & topicName)
   {
-    return findEntity(subscriptionsRegistry_[node], topicName);
+    return findNodeEntity(subscriptionsRegistry_, node, topicName);
   }
 
   /**
@@ -224,6 +224,7 @@ public:
    */
   bool registerTimer(const NodeId & node, std::weak_ptr<rclcpp::TimerBase> timer)
   {
+    std::unique_lock lock(registry_mutex_);
     timersRegistry_[node].push_back(timer);
     return true;
   }
@@ -236,6 +237,7 @@ public:
    */
   std::vector<std::weak_ptr<rclcpp::TimerBase>> getTimers(const NodeId & node)
   {
+    std::shared_lock lock(registry_mutex_);
     return findEntity(timersRegistry_, node);
   }
 
@@ -248,6 +250,7 @@ public:
 
   std::weak_ptr<MockBase> getMock(void * ptr)
   {
+    std::shared_lock lock(registry_mutex_);
     auto it = mockRegistry_.find(ptr);
     if (it != mockRegistry_.end()) {
       return it->second;
@@ -255,10 +258,15 @@ public:
     return {};
   }
 
-  void attachMock(void * ptr, std::weak_ptr<MockBase> mock) { mockRegistry_[ptr] = mock; }
+  void attachMock(void * ptr, std::weak_ptr<MockBase> mock)
+  {
+    std::unique_lock lock(registry_mutex_);
+    mockRegistry_[ptr] = mock;
+  }
 
   void detachMock(void * ptr)
   {
+    std::unique_lock lock(registry_mutex_);
     auto it = mockRegistry_.find(ptr);
     if (it != mockRegistry_.end()) {
       mockRegistry_.erase(it);
@@ -284,6 +292,7 @@ public:
                 << boost::typeindex::type_id<ServiceT>().pretty_name() << ">(\""
                 << node.lock().get() << "\", \"" << serviceName << "\")\n";
     }
+    std::unique_lock lock(registry_mutex_);
     registerEntity(servicesRegistry_[node], namePtr, service);
   }
 
@@ -292,11 +301,7 @@ public:
    */
   std::vector<std::weak_ptr<rclcpp::ServiceBase>> getNodeServices(const NodeId & node)
   {
-    std::vector<std::weak_ptr<rclcpp::ServiceBase>> services{};
-    for (auto [serviceName, service] : servicesRegistry_[node]) {
-      services.push_back(service);
-    }
-    return services;
+    return getNodeEntities(servicesRegistry_, node);
   }
 
   /**
@@ -306,7 +311,7 @@ public:
     const NodeId & node,
     const ServiceNameT & serviceName)
   {
-    return findEntity(servicesRegistry_[node], serviceName);
+    return findNodeEntity(servicesRegistry_, node, serviceName);
   }
 
   template <typename ServiceT>
@@ -325,23 +330,20 @@ public:
                 << boost::typeindex::type_id<ServiceT>().pretty_name() << ">(\""
                 << node.lock().get() << "\", \"" << serviceName << "\")\n";
     }
+    std::unique_lock lock(registry_mutex_);
     registerEntity(serviceClientsRegistry_[node], namePtr, client);
   }
 
   std::vector<std::weak_ptr<rclcpp::ClientBase>> getNodeServiceClients(const NodeId & node)
   {
-    std::vector<std::weak_ptr<rclcpp::ClientBase>> clients{};
-    for (auto [serviceName, client] : serviceClientsRegistry_[node]) {
-      clients.push_back(client);
-    }
-    return clients;
+    return getNodeEntities(serviceClientsRegistry_, node);
   }
 
   std::weak_ptr<rclcpp::ClientBase> getServiceClient(
     const NodeId & node,
     const ServiceNameT & serviceName)
   {
-    return findEntity(serviceClientsRegistry_[node], serviceName);
+    return findNodeEntity(serviceClientsRegistry_, node, serviceName);
   }
 
   template <typename ActionT>
@@ -355,6 +357,7 @@ public:
                 << boost::typeindex::type_id<ActionT>().pretty_name() << ">(\"" << node.lock().get()
                 << "\", \"" << actionName << "\")\n";
     }
+    std::unique_lock lock(registry_mutex_);
     registerEntity(actionServersRegistry_[node], actionName, server);
   }
 
@@ -369,6 +372,7 @@ public:
                 << boost::typeindex::type_id<ActionT>().pretty_name() << ">(\"" << node.lock().get()
                 << "\", \"" << actionName << "\")\n";
     }
+    std::unique_lock lock(registry_mutex_);
     registerEntity(actionClientsRegistry_[node], actionName, client);
   }
 
@@ -377,11 +381,13 @@ public:
     const ActionNameT & actionName)
   {
     tryLazyInit(lazy_init_action_servers_);
-    return findEntity(actionServersRegistry_[node], actionName);
+    return findNodeEntity(actionServersRegistry_, node, actionName);
   }
 
   void tryLazyInit(std::vector<LazyInitEntry> & lazyInitVector)
   {
+    // Init callbacks register entities and take registry_mutex_ themselves, so
+    // registry_mutex_ must never be held while acquiring lazy_init_mutex_.
     std::lock_guard<std::mutex> lock(lazy_init_mutex_);
 
     for (auto it = lazyInitVector.begin(); it != lazyInitVector.end();) {
@@ -399,7 +405,7 @@ public:
     const ActionNameT & actionName)
   {
     tryLazyInit(lazy_init_action_clients_);
-    return findEntity(actionClientsRegistry_[node], actionName);
+    return findNodeEntity(actionClientsRegistry_, node, actionName);
   }
 
   void registerLazyInitClient(
@@ -456,14 +462,18 @@ public:
 
   void reset()
   {
-    publishersRegistry_.clear();
-    subscriptionsRegistry_.clear();
-    timersRegistry_.clear();
-    servicesRegistry_.clear();
-    serviceClientsRegistry_.clear();
-    actionServersRegistry_.clear();
-    actionClientsRegistry_.clear();
-    mockRegistry_.clear();
+    {
+      std::unique_lock lock(registry_mutex_);
+      publishersRegistry_.clear();
+      subscriptionsRegistry_.clear();
+      timersRegistry_.clear();
+      servicesRegistry_.clear();
+      serviceClientsRegistry_.clear();
+      actionServersRegistry_.clear();
+      actionClientsRegistry_.clear();
+      mockRegistry_.clear();
+    }
+    std::lock_guard<std::mutex> lock(lazy_init_mutex_);
     lazy_init_action_clients_.clear();
     lazy_init_action_servers_.clear();
   }
@@ -476,6 +486,7 @@ private:
 
   static StaticMocksRegistry theRegistry_;
 
+  // registerEntity() and findEntity() expect the caller to hold registry_mutex_.
   template <typename RegistryT, typename EntityT>
   void registerEntity(RegistryT & reg, const TopicNameT & topicName, EntityT e)
   {
@@ -485,7 +496,9 @@ private:
   }
 
   template <typename RegistryT, typename KeyT>
-  typename RegistryT::value_type::second_type findEntity(RegistryT & reg, const KeyT & topicName)
+  typename RegistryT::value_type::second_type findEntity(
+    const RegistryT & reg,
+    const KeyT & topicName) const
   {
     auto it = reg.find(topicName);
     if (it != reg.end()) {
@@ -495,6 +508,40 @@ private:
     }
   }
 
+  // Looks up an entity of a node without inserting an empty entry for unknown nodes.
+  template <typename RegistryT, typename KeyT>
+  typename RegistryT::mapped_type::mapped_type findNodeEntity(
+    const RegistryT & reg,
+    const NodeId & node,
+    const KeyT & name) const
+  {
+    std::shared_lock lock(registry_mutex_);
+    auto it = reg.find(node);
+    if (it != reg.end()) {
+      return findEntity(it->second, name);
+    }
+    return {};
+  }
+
+  template <typename RegistryT>
+  std::vector<typename RegistryT::mapped_type::mapped_type> getNodeEntities(
+    const RegistryT & reg,
+    const NodeId & node) const
+  {
+    std::shared_lock lock(registry_mutex_);
+    std::vector<typename RegistryT::mapped_type::mapped_type> entities{};
+    auto it = reg.find(node);
+    if (it != reg.end()) {
+      for (const auto & [name, entity] : it->second) {
+        entities.push_back(entity);
+      }
+    }
+    return entities;
+  }
+
+  // Guards the entity registries and mockRegistry_ below. Lookups take a shared lock,
+  // registrations and reset() an exclusive one.
+  mutable std::shared_mutex registry_mutex_;
   NodeRegistry<TopicToPublishersMapT> publishersRegistry_;
   NodeRegistry<TopicToSubscriptionsMapT> subscriptionsRegistry_;
   NodeRegistry<std::vector<std::weak_ptr<rclcpp::TimerBase>>> timersRegistry_;
@@ -509,7 +556,7 @@ private:
   std::vector<LazyInitEntry> lazy_init_action_servers_;
   std::mutex lazy_init_mutex_;
 
-  bool verbose_{false};
+  std::atomic<bool> verbose_{false};
 };
 
 void enableVerboseLogs(bool on);
