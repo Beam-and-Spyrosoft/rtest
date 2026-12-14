@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  PIXI_VERSION: v0.81.0
+  PIXI_VERSION: v0.86.0
   # Caches are written only by pushes to main. PRs (into main or a distro branch)
   # and other branches restore them read-only, so they don't evict main's caches.
   WRITE_CACHE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
@@ -41,7 +41,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up Pixi
-        uses: prefix-dev/setup-pixi@v0.10.2
+        uses: prefix-dev/setup-pixi@v0.11.3
         with:
           pixi-version: ${{ env.PIXI_VERSION }}
           environments: default
@@ -102,7 +102,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up Pixi
-        uses: prefix-dev/setup-pixi@v0.10.2
+        uses: prefix-dev/setup-pixi@v0.11.3
         with:
           pixi-version: ${{ env.PIXI_VERSION }}
           environments: ${{ matrix.distro }}
@@ -168,7 +168,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up Pixi
-        uses: prefix-dev/setup-pixi@v0.10.2
+        uses: prefix-dev/setup-pixi@v0.11.3
         with:
           pixi-version: ${{ env.PIXI_VERSION }}
           environments: ${{ matrix.distro }}
