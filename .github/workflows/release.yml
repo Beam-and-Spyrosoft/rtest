@@ -32,7 +32,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PIXI_VERSION: v0.81.0
+  PIXI_VERSION: v0.86.0
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
@@ -96,7 +96,7 @@ jobs:
           ref: ${{ env.TAG }}
 
       - name: Set up Pixi
-        uses: prefix-dev/setup-pixi@v0.10.2
+        uses: prefix-dev/setup-pixi@v0.11.3
         with:
           pixi-version: ${{ env.PIXI_VERSION }}
           run-install: false
@@ -111,18 +111,23 @@ jobs:
           rm pixi.toml.bak
           grep -qx "default = \[\"${DISTRO}\"\]" pixi.toml
 
-      # The build hash is the same on every platform, so prefix the build string
-      # with the platform (dashes are not allowed in it) to keep the file names
-      # unique among the release assets, e.g. ros-jazzy-rtest-0.2.5-linux64_h1234abc_0.conda
+      # Package names are distro-independent (`ros2-rtest`) and the build hash
+      # is identical across ROS distros on the same platform, so prefix the
+      # build string with the distro to avoid collisions. Also include the
+      # platform (without dashes, which conda forbids in build strings) so
+      # assets in the flat GitHub Release list are identifiable by OS/arch,
+      # e.g. ros2-rtest-0.2.5-jazzy_linux64_h1234abc_0.conda
       - name: Build conda package
-        run: pixi publish --path rtest --target-dir dist --build-string-prefix "${PLATFORM//-/}"
+        run: pixi publish --path rtest --target-dir dist --build-string-prefix "${DISTRO}_${PLATFORM//-/}"
         env:
           PLATFORM: ${{ matrix.platform }}
 
       - name: Check package
         run: |
           ls -la dist
-          compgen -G "dist/ros-${DISTRO}-rtest-${VERSION}-*.conda" > /dev/null
+          compgen -G "dist/ros2-rtest-${VERSION}-${DISTRO}_${PLATFORM//-/}_*.conda" > /dev/null
+        env:
+          PLATFORM: ${{ matrix.platform }}
 
       - name: Upload conda package
         uses: actions/upload-artifact@v7
@@ -164,7 +169,7 @@ jobs:
 
       # bloom and rosdep come from the pixi `release` environment.
       - name: Set up Pixi
-        uses: prefix-dev/setup-pixi@v0.10.2
+        uses: prefix-dev/setup-pixi@v0.11.3
         with:
           pixi-version: ${{ env.PIXI_VERSION }}
           environments: release
