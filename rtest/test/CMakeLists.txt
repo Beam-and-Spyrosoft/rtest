@@ -12,6 +12,7 @@ add_executable(${PROJECT_NAME}-test
   main.cpp
   service_client_pending_requests_test.cpp
   static_registry_stale_entry_test.cpp
+  action_client_cancel_all_goals_test.cpp
 )
 
 target_link_libraries(${PROJECT_NAME}-test
