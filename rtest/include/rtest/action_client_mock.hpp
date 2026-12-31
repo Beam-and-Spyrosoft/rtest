@@ -233,7 +233,7 @@ public:
       return std::static_pointer_cast<rtest::experimental::ActionClientMock<ActionT>>(mock)
         ->action_server_is_ready();
     }
-    return false;
+    return true;
   }
 
   std::shared_future<WrappedResult> async_get_result(  // NOLINT(clang-diagnostic-overloaded-virtual)

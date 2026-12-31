@@ -249,7 +249,7 @@ public:
     if (mock) {
       return std::static_pointer_cast<rtest::ServiceClientMock<ServiceT>>(mock)->service_is_ready();
     }
-    return false;
+    return true;
   }
 
   bool wait_for_service(std::chrono::duration<int64_t, std::milli> timeout)
@@ -259,7 +259,7 @@ public:
       return std::static_pointer_cast<rtest::ServiceClientMock<ServiceT>>(mock)->wait_for_service(
         timeout);
     }
-    return false;
+    return true;
   }
 
   void post_init_setup()
