@@ -88,7 +88,7 @@ public:
 
   const GoalUUID & get_goal_id() const { return goal_id_; }
   rclcpp::Time get_goal_stamp() const { return time_stamp_; }
-  int8_t get_status();
+  int8_t get_status() const { return status_; }
   bool is_feedback_aware() { return feedback_callback != nullptr; }
   bool is_result_aware() { return is_result_aware_; }
 
