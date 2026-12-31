@@ -527,6 +527,29 @@ std::shared_ptr<ActionClientMock<ActionT>> findActionClient(
   return client_mock;
 }
 
+/**
+ * @brief Find the mocks of all clients that the Node created for an action, in order of creation.
+ * A client that has no mock yet gets one.
+ */
+template <typename ActionT, typename NodeT>
+std::vector<std::shared_ptr<ActionClientMock<ActionT>>> findActionClients(
+  const std::shared_ptr<NodeT> & node,
+  const std::string & actionName)
+{
+  std::vector<std::shared_ptr<ActionClientMock<ActionT>>> client_mocks{};
+  for (const auto & client_base : StaticMocksRegistry::instance().getActionClients(
+         node->get_node_base_interface()->get_shared_rcl_node_handle(), actionName)) {
+    auto mock = StaticMocksRegistry::instance().getMock(client_base.get()).lock();
+    if (mock) {
+      client_mocks.push_back(std::static_pointer_cast<ActionClientMock<ActionT>>(mock));
+    } else {
+      client_mocks.push_back(std::make_shared<ActionClientMock<ActionT>>(client_base.get()));
+      StaticMocksRegistry::instance().attachMock(client_base.get(), client_mocks.back());
+    }
+  }
+  return client_mocks;
+}
+
 // Expose rclcpp_action::makeClientGoalHandle<ActionT> in the rtest namespace
 template <typename ActionT>
 std::shared_ptr<rclcpp_action::ClientGoalHandle<ActionT>> makeClientGoalHandle()

@@ -306,4 +306,30 @@ std::shared_ptr<ServiceClientMock<ServiceT>> findServiceClient(
   return client_mock;
 }
 
+/**
+ * @brief Find the mocks of all clients that the Node created for a service, in order of creation.
+ * A client that has no mock yet gets one.
+ */
+template <typename ServiceT, typename NodeT>
+std::vector<std::shared_ptr<ServiceClientMock<ServiceT>>> findServiceClients(
+  const std::shared_ptr<NodeT> & node,
+  std::string serviceName)
+{
+  if (!serviceName.empty() && serviceName.front() == '/') {
+    serviceName.erase(0, 1);
+  }
+  std::vector<std::shared_ptr<ServiceClientMock<ServiceT>>> client_mocks{};
+  for (const auto & client_base : StaticMocksRegistry::instance().getServiceClients(
+         node->get_node_base_interface()->get_shared_rcl_node_handle(), serviceName)) {
+    auto mock = StaticMocksRegistry::instance().getMock(client_base.get()).lock();
+    if (mock) {
+      client_mocks.push_back(std::static_pointer_cast<ServiceClientMock<ServiceT>>(mock));
+    } else {
+      client_mocks.push_back(std::make_shared<ServiceClientMock<ServiceT>>(client_base.get()));
+      StaticMocksRegistry::instance().attachMock(client_base.get(), client_mocks.back());
+    }
+  }
+  return client_mocks;
+}
+
 }  // namespace rtest

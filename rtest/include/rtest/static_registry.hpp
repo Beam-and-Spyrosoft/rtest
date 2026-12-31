@@ -326,6 +326,7 @@ public:
                 << node.lock().get() << "\", \"" << serviceName << "\")\n";
     }
     registerEntity(serviceClientsRegistry_[node], namePtr, client);
+    allServiceClientsRegistry_[node][namePtr].push_back(client);
   }
 
   std::vector<std::weak_ptr<rclcpp::ClientBase>> getNodeServiceClients(const NodeId & node)
@@ -342,6 +343,16 @@ public:
     const ServiceNameT & serviceName)
   {
     return findEntity(serviceClientsRegistry_[node], serviceName);
+  }
+
+  /**
+   * @brief Get all service clients that a selected Node created for a service, in order of creation.
+   */
+  std::vector<std::shared_ptr<rclcpp::ClientBase>> getServiceClients(
+    const NodeId & node,
+    const ServiceNameT & serviceName)
+  {
+    return findLiveEntities(allServiceClientsRegistry_[node][serviceName]);
   }
 
   template <typename ActionT>
@@ -370,6 +381,7 @@ public:
                 << "\", \"" << actionName << "\")\n";
     }
     registerEntity(actionClientsRegistry_[node], actionName, client);
+    allActionClientsRegistry_[node][actionName].push_back(client);
   }
 
   std::weak_ptr<rclcpp_action::ServerBase> getActionServer(
@@ -400,6 +412,17 @@ public:
   {
     tryLazyInit(lazy_init_action_clients_);
     return findEntity(actionClientsRegistry_[node], actionName);
+  }
+
+  /**
+   * @brief Get all action clients that a selected Node created for an action, in order of creation.
+   */
+  std::vector<std::shared_ptr<rclcpp_action::ClientBase>> getActionClients(
+    const NodeId & node,
+    const ActionNameT & actionName)
+  {
+    tryLazyInit(lazy_init_action_clients_);
+    return findLiveEntities(allActionClientsRegistry_[node][actionName]);
   }
 
   void registerLazyInitClient(
@@ -463,6 +486,8 @@ public:
     serviceClientsRegistry_.clear();
     actionServersRegistry_.clear();
     actionClientsRegistry_.clear();
+    allServiceClientsRegistry_.clear();
+    allActionClientsRegistry_.clear();
     mockRegistry_.clear();
     lazy_init_action_clients_.clear();
     lazy_init_action_servers_.clear();
@@ -495,6 +520,22 @@ private:
     }
   }
 
+  template <typename EntityT>
+  std::vector<std::shared_ptr<EntityT>> findLiveEntities(
+    std::vector<std::weak_ptr<EntityT>> & entities)
+  {
+    std::vector<std::shared_ptr<EntityT>> live{};
+    for (auto it = entities.begin(); it != entities.end();) {
+      if (auto entity = it->lock()) {
+        live.push_back(entity);
+        ++it;
+      } else {
+        it = entities.erase(it);
+      }
+    }
+    return live;
+  }
+
   NodeRegistry<TopicToPublishersMapT> publishersRegistry_;
   NodeRegistry<TopicToSubscriptionsMapT> subscriptionsRegistry_;
   NodeRegistry<std::vector<std::weak_ptr<rclcpp::TimerBase>>> timersRegistry_;
@@ -502,6 +543,10 @@ private:
   NodeRegistry<ServiceToClientsMapT> serviceClientsRegistry_;
   NodeRegistry<ActionToServersMapT> actionServersRegistry_;
   NodeRegistry<ActionToClientsMapT> actionClientsRegistry_;
+  NodeRegistry<std::map<ServiceNameT, std::vector<std::weak_ptr<rclcpp::ClientBase>>>>
+    allServiceClientsRegistry_;
+  NodeRegistry<std::map<ActionNameT, std::vector<std::weak_ptr<rclcpp_action::ClientBase>>>>
+    allActionClientsRegistry_;
 
   std::map<void *, std::weak_ptr<MockBase>> mockRegistry_;
 
