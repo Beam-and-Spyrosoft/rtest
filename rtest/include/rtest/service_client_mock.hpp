@@ -104,6 +104,10 @@ public:
   using SharedPromise = std::shared_ptr<Promise>;
   using SharedPromiseWithRequest = std::shared_ptr<PromiseWithRequest>;
 
+  using Future = std::future<SharedResponse>;
+  using SharedFuture = std::shared_future<SharedResponse>;
+  using SharedFutureWithRequest = std::shared_future<std::pair<SharedRequest, SharedResponse>>;
+
   using FutureAndRequestId = typename Types::FutureAndRequestId;
   using SharedFutureAndRequestId = typename Types::SharedFutureAndRequestId;
   using SharedFutureWithRequestAndRequestId = typename Types::SharedFutureWithRequestAndRequestId;
@@ -252,12 +256,14 @@ public:
     return false;
   }
 
-  bool wait_for_service(std::chrono::duration<int64_t, std::milli> timeout)
+  template <typename RepT = int64_t, typename RatioT = std::milli>
+  bool wait_for_service(
+    std::chrono::duration<RepT, RatioT> timeout = std::chrono::duration<RepT, RatioT>(-1))
   {
     auto mock = rtest::StaticMocksRegistry::instance().getMock(this).lock();
     if (mock) {
       return std::static_pointer_cast<rtest::ServiceClientMock<ServiceT>>(mock)->wait_for_service(
-        timeout);
+        std::chrono::duration_cast<std::chrono::duration<int64_t, std::milli>>(timeout));
     }
     return false;
   }
