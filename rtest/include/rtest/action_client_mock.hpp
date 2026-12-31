@@ -283,10 +283,7 @@ public:
         ->async_cancel_all_goals(cancel_callback);
     }
     std::promise<typename CancelResponse::SharedPtr> promise;
-    CancelResponse result;
-    result.code = ResultCode::SUCCEEDED;
-    result.result = std::make_shared<Result>();
-    promise.set_value(result);
+    promise.set_value(std::make_shared<CancelResponse>());
     return promise.get_future().share();
   }
 
